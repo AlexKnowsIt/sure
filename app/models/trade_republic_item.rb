@@ -256,7 +256,11 @@ class TradeRepublicItem < ApplicationRecord
 
     def share_session_with_subject_items
       subject_items.active.find_each do |item|
-        item.update!(session_blob: session_blob, status: :good, pending_login_state: nil)
+        if session_blob.present?
+          item.update!(session_blob: session_blob, status: :good, pending_login_state: nil)
+        else
+          item.update!(session_blob: nil, status: :requires_update, pending_login_state: nil)
+        end
       end
     end
 

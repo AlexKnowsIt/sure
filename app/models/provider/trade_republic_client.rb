@@ -474,9 +474,10 @@ class Provider::TradeRepublicClient
         # funds reserved for open (e.g. limit) orders, which have not left the
         # account yet, so it must not be used as the account balance.
         cash = subscribe(websocket, type: "cash")
-        subject_cash_account = account["cashAccountNumber"].to_s.presence if subject_id.present?
-        if subject_cash_account && cash.is_a?(Array)
-          cash = cash.find { |entry| entry.is_a?(Hash) && entry["accountNumber"].to_s == subject_cash_account } || cash
+        if subject_id.present?
+          # Never fall back to another account's balance.
+          subject_cash_account = account["cashAccountNumber"].to_s
+          cash = Array(cash).find { |entry| entry.is_a?(Hash) && entry["accountNumber"].to_s == subject_cash_account }
         end
         raise MalformedResponse, "Trade Republic cash response did not contain an amount" if money_amount(cash).nil?
         domain_statuses["cash"] = "success"

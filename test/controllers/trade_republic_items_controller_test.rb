@@ -814,12 +814,6 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("trade_republic_items.select_accounts.not_configured"), flash[:alert]
   end
 
-  private
-
-    def login_poller_headers
-      { "ACCEPT" => "text/vnd.turbo-stream.html", "X-Requested-With" => "XMLHttpRequest" }
-    end
-
   test "connect joint account creates a connection that shares the session" do
     parent = trade_republic_items(:configured_item)
     provider = mock
@@ -886,4 +880,10 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
     assert joint.reload.scheduled_for_deletion?
     assert parent.reload.scheduled_for_deletion?
   end
+
+  private
+
+    def login_poller_headers
+      { "ACCEPT" => "text/vnd.turbo-stream.html", "X-Requested-With" => "XMLHttpRequest" }
+    end
 end

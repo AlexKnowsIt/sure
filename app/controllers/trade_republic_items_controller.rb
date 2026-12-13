@@ -326,6 +326,10 @@ class TradeRepublicItemsController < ApplicationController
   # Joint accounts are other customers of the same login. They get their own
   # connection that reuses this connection's session, so no second login.
   def connect_joint_account
+    unless @trade_republic_item.ready_for_sync? && !@trade_republic_item.joint_account?
+      return redirect_to settings_providers_path(anchor: "trade-republic"), alert: t(".failed"), status: :see_other
+    end
+
     subject_ids = @trade_republic_item.trade_republic_provider
       .joint_subject_ids(session_txt: @trade_republic_item.session_blob) - connected_subject_ids
     return redirect_to settings_providers_path(anchor: "trade-republic"), alert: t(".none_found"), status: :see_other if subject_ids.empty?
@@ -570,7 +574,8 @@ class TradeRepublicItemsController < ApplicationController
 
     def current_trade_republic_item
       active_items = Current.family.trade_republic_items.active
-      active_items.syncable.ordered.first || active_items.ordered.first
+      main_items = active_items.where(session_source_id: nil)
+      main_items.syncable.ordered.first || main_items.ordered.first || active_items.ordered.first
     end
 
     def trade_republic_item_params

@@ -313,4 +313,17 @@ class TradeRepublicItemTest < ActiveSupport::TestCase
       joint.update!(session_blob: trade_republic_session_blob(expires_at: 1.day.from_now))
     end
   end
+
+  test "a main connection that loses its session puts its joint accounts on hold" do
+    parent = trade_republic_items(:configured_item)
+    joint = parent.subject_items.create!(
+      family: parent.family, name: "Joint", currency: "EUR", status: :good,
+      subject_id: "CUSTOMER-JOINT", session_blob: parent.session_blob
+    )
+
+    parent.update!(session_blob: nil, status: :requires_update)
+
+    assert joint.reload.requires_update?
+    assert_nil joint.session_blob
+  end
 end

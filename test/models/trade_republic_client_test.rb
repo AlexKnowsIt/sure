@@ -750,7 +750,7 @@ class TradeRepublicClientTest < ActiveSupport::TestCase
 
   test "sync raises when Trade Republic refuses the switch" do
     session = stub_subject_session
-    session.expects(:post).returns(Net::HTTPForbidden.new("1.1", "403", "Forbidden"))
+    session.expects(:post).returns(Net::HTTPForbidden.new("1.1", "403", "Forbidden").tap { |r| r.stubs(:body).returns("{}") })
 
     assert_raises(Provider::TradeRepublicClient::AuthenticationRequired) do
       @client.sync(session_txt: "session", subject_id: "CUSTOMER-JOINT")
@@ -758,7 +758,7 @@ class TradeRepublicClientTest < ActiveSupport::TestCase
   end
 
   test "sync with a subject raises when the account request fails" do
-    session = stub_subject_session(account_response: Net::HTTPBadRequest.new("1.1", "400", "Bad Request"))
+    session = stub_subject_session(account_response: Net::HTTPBadRequest.new("1.1", "400", "Bad Request").tap { |r| r.stubs(:body).returns("{}") })
     session.expects(:post).never
 
     assert_raises(Provider::TradeRepublicClient::ProviderUnavailable) do
