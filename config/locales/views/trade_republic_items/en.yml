@@ -126,6 +126,14 @@ en:
     update:
       success: Successfully updated Trade Republic configuration.
       pin_required: Enter your Trade Republic PIN or password to re-authenticate.
+    connect_joint_account:
+      item_name: Trade Republic joint account
+      success:
+        one: Joint account connected. Syncing started.
+        other: "%{count} joint accounts connected. Syncing started."
+      none_found: No joint account found for this login, or it is already connected.
+      login_required: The Trade Republic login has expired. Log in again first.
+      failed: Joint accounts could not be loaded from Trade Republic.
     destroy:
       success: Scheduled Trade Republic connection for deletion.
       unlink_failed: Trade Republic could not be disconnected completely. The connection was kept so it can be retried safely.

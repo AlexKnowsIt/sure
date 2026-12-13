@@ -286,4 +286,31 @@ class TradeRepublicItemTest < ActiveSupport::TestCase
 
     assert_nil item.reload.session_expires_at
   end
+
+  test "a new session of the main connection reaches its joint accounts" do
+    parent = trade_republic_items(:configured_item)
+    joint = parent.subject_items.create!(
+      family: parent.family, name: "Joint", currency: "EUR", status: :requires_update,
+      subject_id: "CUSTOMER-JOINT", session_blob: "old"
+    )
+    blob = trade_republic_session_blob(expires_at: 1.day.from_now)
+
+    parent.update!(session_blob: blob)
+
+    assert_equal blob, joint.reload.session_blob
+    assert joint.good?
+    assert_equal "CUSTOMER-JOINT", joint.subject_id
+  end
+
+  test "a joint account does not hand its session on" do
+    parent = trade_republic_items(:configured_item)
+    joint = parent.subject_items.create!(
+      family: parent.family, name: "Joint", currency: "EUR", status: :good,
+      subject_id: "CUSTOMER-JOINT", session_blob: parent.session_blob
+    )
+
+    assert_no_changes -> { parent.reload.session_blob } do
+      joint.update!(session_blob: trade_republic_session_blob(expires_at: 1.day.from_now))
+    end
+  end
 end

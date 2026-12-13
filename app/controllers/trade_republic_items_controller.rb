@@ -1,6 +1,6 @@
 class TradeRepublicItemsController < ApplicationController
-  before_action :set_trade_republic_item, only: [ :show, :update, :destroy, :sync, :repair, :setup_accounts, :complete_account_setup, :initiate_login, :complete_login, :poll_login, :initiate_qr_login, :poll_qr_login, :cancel_qr_login ]
-  before_action :require_admin!, only: [ :show, :create, :select_accounts, :select_existing_account, :link_existing_account, :update, :destroy, :sync, :repair, :setup_accounts, :complete_account_setup, :initiate_login, :complete_login, :poll_login, :initiate_qr_login, :poll_qr_login, :cancel_qr_login ]
+  before_action :set_trade_republic_item, only: [ :show, :update, :destroy, :sync, :repair, :setup_accounts, :complete_account_setup, :initiate_login, :complete_login, :poll_login, :initiate_qr_login, :poll_qr_login, :cancel_qr_login, :connect_joint_account ]
+  before_action :require_admin!, only: [ :show, :create, :select_accounts, :select_existing_account, :link_existing_account, :update, :destroy, :sync, :repair, :setup_accounts, :complete_account_setup, :initiate_login, :complete_login, :poll_login, :initiate_qr_login, :poll_qr_login, :cancel_qr_login, :connect_joint_account ]
 
   def show
     redirect_to settings_providers_path(anchor: "trade-republic")
@@ -310,14 +310,42 @@ class TradeRepublicItemsController < ApplicationController
   end
 
   def destroy
-    unlink_results = @trade_republic_item.unlink_all!(dry_run: false)
+    # Joint accounts depend on this connection's session and go with it.
+    joint_items = @trade_republic_item.subject_items.active.to_a
+    unlink_results = [ @trade_republic_item, *joint_items ].flat_map { |item| item.unlink_all!(dry_run: false) }
     if unlink_results.any? { |result| result[:error].present? }
       redirect_to settings_providers_path, alert: t(".unlink_failed"), status: :see_other
       return
     end
 
+    joint_items.each(&:destroy_later)
     @trade_republic_item.destroy_later
     redirect_to settings_providers_path, notice: t(".success"), status: :see_other
+  end
+
+  # Joint accounts are other customers of the same login. They get their own
+  # connection that reuses this connection's session, so no second login.
+  def connect_joint_account
+    subject_ids = @trade_republic_item.trade_republic_provider
+      .joint_subject_ids(session_txt: @trade_republic_item.session_blob) - connected_subject_ids
+    return redirect_to settings_providers_path(anchor: "trade-republic"), alert: t(".none_found"), status: :see_other if subject_ids.empty?
+
+    items = subject_ids.map do |subject_id|
+      @trade_republic_item.subject_items.create!(
+        family: Current.family,
+        name: t(".item_name"),
+        status: :good,
+        currency: @trade_republic_item.currency,
+        subject_id: subject_id,
+        session_blob: @trade_republic_item.session_blob
+      )
+    end
+    items.each(&:sync_later)
+    redirect_to settings_providers_path(anchor: "trade-republic"), notice: t(".success", count: items.size), status: :see_other
+  rescue Provider::TradeRepublicClient::AuthenticationRequired
+    redirect_to settings_providers_path(anchor: "trade-republic"), alert: t(".login_required"), status: :see_other
+  rescue Provider::TradeRepublicClient::Error
+    redirect_to settings_providers_path(anchor: "trade-republic"), alert: t(".failed"), status: :see_other
   end
 
   def sync
@@ -622,6 +650,11 @@ class TradeRepublicItemsController < ApplicationController
     # import its accounts twice.
     def account_id_from(result)
       result.data.dig("account", "brokerage_account_id").presence
+    end
+
+    # subject_id is encrypted, so the comparison happens here and not in SQL.
+    def connected_subject_ids
+      Current.family.trade_republic_items.active.filter_map(&:subject_id)
     end
 
     def other_active_trade_republic_items

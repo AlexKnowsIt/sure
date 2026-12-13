@@ -819,4 +819,71 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
     def login_poller_headers
       { "ACCEPT" => "text/vnd.turbo-stream.html", "X-Requested-With" => "XMLHttpRequest" }
     end
+
+  test "connect joint account creates a connection that shares the session" do
+    parent = trade_republic_items(:configured_item)
+    provider = mock
+    provider.expects(:joint_subject_ids).with(session_txt: parent.session_blob).returns([ "CUSTOMER-JOINT" ])
+    TradeRepublicItem.any_instance.stubs(:trade_republic_provider).returns(provider)
+    TradeRepublicItem.any_instance.expects(:sync_later).once
+
+    assert_difference "TradeRepublicItem.count", 1 do
+      post connect_joint_account_trade_republic_item_url(parent)
+    end
+
+    joint = parent.subject_items.sole
+    assert_equal "CUSTOMER-JOINT", joint.subject_id
+    assert_equal parent.session_blob, joint.session_blob
+    assert_equal parent.family, joint.family
+    assert_redirected_to settings_providers_path(anchor: "trade-republic")
+  end
+
+  test "connect joint account skips joint accounts that are already connected" do
+    parent = trade_republic_items(:configured_item)
+    parent.subject_items.create!(family: parent.family, name: "Joint", currency: "EUR", status: :good,
+                                 subject_id: "CUSTOMER-JOINT", session_blob: parent.session_blob)
+    provider = mock
+    provider.stubs(:joint_subject_ids).returns([ "CUSTOMER-JOINT" ])
+    TradeRepublicItem.any_instance.stubs(:trade_republic_provider).returns(provider)
+
+    assert_no_difference "TradeRepublicItem.count" do
+      post connect_joint_account_trade_republic_item_url(parent)
+    end
+
+    assert_equal I18n.t("trade_republic_items.connect_joint_account.none_found"), flash[:alert]
+  end
+
+  test "connect joint account asks to log in again when the session ended" do
+    parent = trade_republic_items(:configured_item)
+    provider = mock
+    provider.stubs(:joint_subject_ids).raises(Provider::TradeRepublicClient::AuthenticationRequired, "expired")
+    TradeRepublicItem.any_instance.stubs(:trade_republic_provider).returns(provider)
+
+    assert_no_difference "TradeRepublicItem.count" do
+      post connect_joint_account_trade_republic_item_url(parent)
+    end
+
+    assert_equal I18n.t("trade_republic_items.connect_joint_account.login_required"), flash[:alert]
+  end
+
+  test "connect joint account is admin only" do
+    sign_in users(:family_member)
+
+    assert_no_difference "TradeRepublicItem.count" do
+      post connect_joint_account_trade_republic_item_url(trade_republic_items(:configured_item))
+    end
+
+    assert_response :redirect
+  end
+
+  test "disconnecting a connection also removes its joint accounts" do
+    parent = trade_republic_items(:configured_item)
+    joint = parent.subject_items.create!(family: parent.family, name: "Joint", currency: "EUR", status: :good,
+                                         subject_id: "CUSTOMER-JOINT", session_blob: parent.session_blob)
+
+    delete trade_republic_item_url(parent)
+
+    assert joint.reload.scheduled_for_deletion?
+    assert parent.reload.scheduled_for_deletion?
+  end
 end

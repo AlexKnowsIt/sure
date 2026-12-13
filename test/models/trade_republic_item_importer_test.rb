@@ -7,6 +7,24 @@ class TradeRepublicItemImporterTest < ActiveSupport::TestCase
     @item.trade_republic_accounts.destroy_all
   end
 
+  test "import asks the provider to act for the connection's subject" do
+    @item.update!(subject_id: "CUSTOMER-JOINT")
+    provider = mock("trade_republic_provider")
+    provider.expects(:sync).with { |args| args[:subject_id] == "CUSTOMER-JOINT" }.returns(client_result(
+      "status" => "ok",
+      "session_txt" => "# refreshed cookies",
+      "account" => { "brokerage_account_id" => "SEC-JOINT", "currency" => "EUR" },
+      "cash" => { "amount" => "10", "currency" => "EUR" },
+      "positions" => [],
+      "events" => [],
+      "warnings" => []
+    ))
+
+    TradeRepublicItem::Importer.new(@item, provider: provider).import
+
+    assert @item.trade_republic_accounts.exists?(trade_republic_account_id: "SEC-JOINT")
+  end
+
   test "import creates trade_republic_account with exact decimal balances" do
     provider = mock("trade_republic_provider")
     provider.expects(:sync).returns(client_result(

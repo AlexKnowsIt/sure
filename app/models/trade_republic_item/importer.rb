@@ -106,7 +106,8 @@ class TradeRepublicItem::Importer
         enrich_events: events_needing_detail_enrichment,
         note_read_event_ids: note_read_event_ids,
         symbol_lookup_isins: isins_needing_symbol_lookup,
-        known_instrument_symbols: stored_instrument_symbols
+        known_instrument_symbols: stored_instrument_symbols,
+        subject_id: trade_republic_item.subject_id.presence
       )
     end
 

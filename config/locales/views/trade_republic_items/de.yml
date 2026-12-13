@@ -132,6 +132,14 @@ de:
         other: "%{count} ausgewählte Trade-Republic-Konten konnten nicht vollständig eingerichtet werden. Prüfe das Debug-Log und versuche es erneut."
     update:
       pin_required: "Gib deine Trade-Republic-PIN oder dein Passwort ein, um die Verbindung erneut zu authentifizieren."
+    connect_joint_account:
+      item_name: Trade Republic Gemeinschaftskonto
+      success:
+        one: Gemeinschaftskonto verbunden. Synchronisierung gestartet.
+        other: "%{count} Gemeinschaftskonten verbunden. Synchronisierung gestartet."
+      none_found: Für diesen Login wurde kein Gemeinschaftskonto gefunden, oder es ist schon verbunden.
+      login_required: Der Trade-Republic-Login ist abgelaufen. Logge dich zuerst neu ein.
+      failed: Gemeinschaftskonten konnten nicht von Trade Republic geladen werden.
     destroy:
       unlink_failed: "Trade Republic konnte nicht vollständig getrennt werden. Die Verbindung bleibt für einen sicheren erneuten Versuch erhalten."
     activities:

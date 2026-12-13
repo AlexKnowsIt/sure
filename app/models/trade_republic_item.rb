@@ -11,10 +11,17 @@ class TradeRepublicItem < ApplicationRecord
     encrypts :phone_number, deterministic: true
     encrypts :session_blob
     encrypts :pending_login_state
+    encrypts :subject_id
   end
 
   belongs_to :family
   has_many :trade_republic_accounts, dependent: :destroy
+  # A joint account is a connection of its own that acts for another customer
+  # (subject_id) of the login behind session_source and takes over that
+  # connection's session whenever it changes.
+  belongs_to :session_source, class_name: "TradeRepublicItem", optional: true, inverse_of: :subject_items
+  has_many :subject_items, class_name: "TradeRepublicItem", foreign_key: :session_source_id,
+           inverse_of: :session_source, dependent: :destroy
 
   # QR login does not require the phone number or PIN. The account is created
   # in requires_update state first and receives its authenticated session after
@@ -32,12 +39,17 @@ class TradeRepublicItem < ApplicationRecord
   scope :needs_update, -> { where(status: :requires_update) }
 
   before_save :set_session_expires_at, if: -> { session_blob_changed? || (session_expires_at.nil? && session_configured?) }
+  after_commit :share_session_with_subject_items, if: -> { saved_change_to_session_blob? && subject_id.blank? }
   after_commit :schedule_sync_before_session_expires, if: -> { saved_change_to_session_expires_at? && session_expires_at.present? }
 
   # Reloading represents a new persisted state; never carry an authentication
   # PIN across that boundary in the in-memory model instance.
   def reload(*)
     super.tap { @pin = nil }
+  end
+
+  def joint_account?
+    subject_id.present?
   end
 
   def credentials_configured?
@@ -241,6 +253,12 @@ class TradeRepublicItem < ApplicationRecord
   end
 
   private
+
+    def share_session_with_subject_items
+      subject_items.active.find_each do |item|
+        item.update!(session_blob: session_blob, status: :good, pending_login_state: nil)
+      end
+    end
 
     def set_session_expires_at
       self.session_expires_at = session_configured? ? Provider::TradeRepublicSession.expires_at(session_blob) : nil
