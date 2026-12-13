@@ -11,7 +11,6 @@ class TradeRepublicItem < ApplicationRecord
     encrypts :phone_number, deterministic: true
     encrypts :session_blob
     encrypts :pending_login_state
-    encrypts :subject_id
   end
 
   belongs_to :family

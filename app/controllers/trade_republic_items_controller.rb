@@ -657,9 +657,8 @@ class TradeRepublicItemsController < ApplicationController
       result.data.dig("account", "brokerage_account_id").presence
     end
 
-    # subject_id is encrypted, so the comparison happens here and not in SQL.
     def connected_subject_ids
-      Current.family.trade_republic_items.active.filter_map(&:subject_id)
+      Current.family.trade_republic_items.active.where.not(subject_id: nil).pluck(:subject_id)
     end
 
     def other_active_trade_republic_items
